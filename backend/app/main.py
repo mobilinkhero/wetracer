@@ -445,15 +445,19 @@ async def root():
 async def debug_widgets_page():
     """Serve the widget diagnostic test page.
 
-    The page (backend/assets/widget-test.html) only collects a debug token,
+    The page (backend/app/debug/widget-test.html) only collects a debug token,
     a widget id and a message, then POSTs them to
     /api/v1/debug/widget-test. The token is read from the input at request
     time and is never stored.
+
+    NOTE: the page lives in backend/app/debug/, not backend/assets/ —
+    update.sh cleans backend/assets down to widget.js/widget.css and
+    would delete it on every update.
     """
     from fastapi.responses import FileResponse
 
     return FileResponse(
-        os.path.join(settings.WIDGET_ASSETS_DIR, "widget-test.html"),
+        os.path.join(os.path.dirname(__file__), "debug", "widget-test.html"),
         media_type="text/html",
     )
 
