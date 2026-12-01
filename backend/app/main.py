@@ -328,6 +328,15 @@ app.include_router(
     tags=["mobile"]
 )
 
+# Widget diagnostic endpoint (POST /api/v1/debug/widget-test). Token-gated
+# with env DEBUG_TOKEN and 404 when disabled — see app/api/widget_debug.py.
+from app.api import widget_debug
+app.include_router(
+    widget_debug.router,
+    prefix=f"{settings.API_V1_STR}/debug",
+    tags=["debug"]
+)
+
 # Admin side of the mobile API (FCM credentials, blocked visitors, kill
 # switch, abuse log). Dashboard auth only — the public mobile router exposes
 # zero admin operations.
@@ -431,6 +440,22 @@ async def root():
         "version": settings.VERSION,
         "description": "Welcome to ChatterMate API"
     }
+
+@app.get("/debug/widgets", include_in_schema=False)
+async def debug_widgets_page():
+    """Serve the widget diagnostic test page.
+
+    The page (backend/assets/widget-test.html) only collects a debug token,
+    a widget id and a message, then POSTs them to
+    /api/v1/debug/widget-test. The token is read from the input at request
+    time and is never stored.
+    """
+    from fastapi.responses import FileResponse
+
+    return FileResponse(
+        os.path.join(settings.WIDGET_ASSETS_DIR, "widget-test.html"),
+        media_type="text/html",
+    )
 
 @app.api_route("/health", methods=["GET"], operation_id="get_health_check")
 async def get_health_check():

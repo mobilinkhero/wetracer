@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Widget Diagnostic Test</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    color: #1c1c1e;
+    background: #f5f5f7;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.note { color: #555; margin: 0 0 20px; font-size: 14px; }
+  label { display: block; font-weight: 600; margin: 16px 0 6px; }
+  input[type="password"], input[type="text"] {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 16px;
+    border: 1px solid #c7c7cc;
+    border-radius: 8px;
+    background: #fff;
+  }
+  input:focus { outline: 2px solid #0a7aff; outline-offset: 0; border-color: #0a7aff; }
+  .hint { font-size: 13px; color: #666; margin-top: 4px; }
+  .widget-pick { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .widget-pick button {
+    flex: 1 1 auto;
+    padding: 10px 12px;
+    font-size: 15px;
+    border: 1px solid #c7c7cc;
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .widget-pick button.active { border-color: #0a7aff; background: #e8f1ff; font-weight: 600; }
+  button.run {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #fff;
+    background: #0a7aff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button.run:disabled { background: #9bbfe8; cursor: wait; }
+  #status { margin-top: 14px; font-size: 14px; min-height: 1.4em; }
+  #status.error { color: #b3261e; font-weight: 600; }
+  #results { margin-top: 8px; }
+  section {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-top: 12px;
+  }
+  section h2 { font-size: 15px; margin: 0 0 8px; color: #333; }
+  section p { margin: 4px 0; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; }
+  pre {
+    margin: 0;
+    padding: 10px;
+    background: #f5f5f7;
+    border: 1px solid #e5e5ea;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .ai-reply {
+    border: 2px solid #0a7aff;
+    background: #eef5ff;
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .pass-yes { color: #1d7a1d; font-weight: 700; }
+  .pass-no { color: #b3261e; font-weight: 700; }
+  ul { margin: 4px 0; padding-left: 20px; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #111; color: #eee; }
+    p.note, .hint { color: #aaa; }
+    input[type="password"], input[type="text"] { background: #222; color: #eee; border-color: #444; }
+    .widget-pick button { background: #222; color: #eee; border-color: #444; }
+    .widget-pick button.active { background: #12325c; }
+    section { background: #1c1c1e; border-color: #333; }
+    section h2 { color: #ddd; }
+    pre { background: #222; border-color: #333; }
+    .ai-reply { background: #12233d; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Widget Diagnostic Test</h1>
+  <p class="note">Runs one message through the debug endpoint and shows exactly what the
+  widget, agent, knowledge base and reply path did. The debug token is read
+  from the field below at request time only — it is never stored, logged, or
+  written into this page.</p>
+
+  <label for="token">Debug token</label>
+  <input type="password" id="token" autocomplete="off" placeholder="Paste the debug token here">
+  <div class="hint">Ask the server owner for the token. Without it the endpoint answers 404.</div>
+
+  <label>Widget</label>
+  <div class="widget-pick">
+    <button type="button" data-widget-id="3ff6229b-4fd0-42d1-9c15-d44b30ecc41c">Wetracer Widget</button>
+    <button type="button" data-widget-id="9a323efa-8431-446f-9d93-22977f9ca09c">Wetracer App Widget</button>
+  </div>
+  <label for="widget-id">Widget ID</label>
+  <input type="text" id="widget-id" value="3ff6229b-4fd0-42d1-9c15-d44b30ecc41c">
+  <div class="hint">Click a button above to fill this in, or type / paste any widget ID.</div>
+
+  <label for="message">Message</label>
+  <input type="text" id="message" value="What are the services and their prices?">
+
+  <button type="button" class="run" id="run">Run test</button>
+
+  <div id="status" aria-live="polite"></div>
+  <div id="results"></div>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  var tokenInput = document.getElementById("token");
+  var widgetInput = document.getElementById("widget-id");
+  var messageInput = document.getElementById("message");
+  var runButton = document.getElementById("run");
+  var statusEl = document.getElementById("status");
+  var resultsEl = document.getElementById("results");
+  var pickButtons = document.querySelectorAll(".widget-pick button");
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showStatus(text, isError) {
+    statusEl.textContent = text;
+    statusEl.className = isError ? "error" : "";
+  }
+
+  function markActiveButton() {
+    pickButtons.forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-widget-id") === widgetInput.value.trim());
+    });
+  }
+
+  pickButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      widgetInput.value = btn.getAttribute("data-widget-id");
+      markActiveButton();
+      widgetInput.focus();
+    });
+  });
+  widgetInput.addEventListener("input", markActiveButton);
+  markActiveButton();
+
+  function section(title, innerHtml) {
+    return '<section><h2>' + escapeHtml(title) + '</h2>' + innerHtml + '</section>';
+  }
+
+  function renderResult(data) {
+    var html = "";
+
+    if (data.error) {
+      html += section("Error", "<p><strong>" + escapeHtml(data.error) + "</strong></p>");
+    }
+
+    var widget = data.widget || {};
+    var agent = data.agent || {};
+    html += section("Widget / Agent",
+      "<p>Widget: <strong>" + escapeHtml(widget.name || "—") + "</strong>" +
+      ' <span class="mono">' + escapeHtml(widget.id || "—") + "</span></p>" +
+      "<p>Agent: <strong>" + escapeHtml(agent.name || "—") + "</strong>" +
+      ' <span class="mono">' + escapeHtml(agent.id || "—") + "</span></p>" +
+      "<p>Org ID: " + '<span class="mono">' + escapeHtml(data.org_id || "—") + "</span></p>");
+
+    html += section("Instructions",
+      "<p>Length: <strong>" + escapeHtml(data.instructions_len == null ? "—" : data.instructions_len) + "</strong> characters</p>" +
+      "<p>Contains &ldquo;Ayesha&rdquo;: <strong>" + (data.instructions_has_ayesha ? "Yes" : "No") + "</strong></p>");
+
+    var kb = Array.isArray(data.linked_kb) ? data.linked_kb : null;
+    var kbHtml;
+    if (!kb || kb.length === 0) {
+      kbHtml = "<p><strong>none linked</strong> — no knowledge base articles are linked to this agent.</p>";
+    } else {
+      kbHtml = "<ul>" + kb.map(function (item) {
+        return "<li><strong>" + escapeHtml(item.source || "—") + "</strong>" +
+          ' <span class="mono">#' + escapeHtml(item.id == null ? "?" : item.id) +
+          " · " + escapeHtml(item.source_type || "?") + "</span></li>";
+      }).join("") + "</ul>";
+    }
+    html += section("Linked KB", kbHtml);
+
+    var gate = data.kb_gate || {};
+    var keywords = Array.isArray(gate.matched_keywords) ? gate.matched_keywords : [];
+    html += section("KB gate",
+      "<p>Top article: <strong>" + escapeHtml(gate.top_source || "—") + "</strong></p>" +
+      "<p>Confidence: <strong>" + escapeHtml(gate.confidence == null ? "—" : gate.confidence) + "</strong></p>" +
+      "<p>Matched keywords: <strong>" + (keywords.length ? escapeHtml(keywords.join(", ")) : "none") + "</strong></p>" +
+      "<p>Passed: " + (gate.passed
+        ? '<span class="pass-yes">Yes</span>'
+        : '<span class="pass-no">No</span>') + "</p>");
+
+    html += section("Path",
+      "<p>Reply path: <strong>" + (data.lean_eligible ? "Lean" : "Full agent") + "</strong></p>" +
+      "<p>Reason: " + escapeHtml(data.lean_reason || "—") + "</p>");
+
+    html += section("System prompt preview",
+      "<pre>" + escapeHtml(data.system_prompt_preview || "(empty)") + "</pre>");
+
+    html += section("AI reply",
+      data.ai_reply
+        ? '<div class="ai-reply">' + escapeHtml(data.ai_reply) + "</div>"
+        : "<p><em>(no reply returned)</em></p>");
+
+    html += section("Time taken",
+      "<p><strong>" + escapeHtml(data.elapsed_ms == null ? "—" : data.elapsed_ms) + " ms</strong> (server-reported)</p>");
+
+    resultsEl.innerHTML = html;
+  }
+
+  runButton.addEventListener("click", function () {
+    var token = tokenInput.value;
+    var widgetId = widgetInput.value.trim();
+    var message = messageInput.value.trim();
+
+    if (!token) {
+      showStatus("Paste the debug token first.", true);
+      tokenInput.focus();
+      return;
+    }
+    if (!widgetId) {
+      showStatus("Enter a widget ID.", true);
+      widgetInput.focus();
+      return;
+    }
+    if (!message) {
+      showStatus("Enter a message.", true);
+      messageInput.focus();
+      return;
+    }
+
+    runButton.disabled = true;
+    showStatus("Running…", false);
+    resultsEl.innerHTML = "";
+
+    fetch("/api/v1/debug/widget-test", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Debug-Token": token
+      },
+      body: JSON.stringify({ widget_id: widgetId, message: message })
+    }).then(function (response) {
+      return response.text().then(function (text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        if (!response.ok) {
+          var detail = (data && data.error) ? data.error : ("Request failed (HTTP " + response.status + ").");
+          var hint = "";
+          if (response.status === 404) {
+            hint = " The debug token is missing or wrong, or debug mode is disabled on this server.";
+          }
+          showStatus(detail + hint, true);
+          if (data) { renderResult(data); }
+          return;
+        }
+        if (!data) {
+          showStatus("The server answered but sent no JSON.", true);
+          return;
+        }
+        showStatus("Done.", false);
+        renderResult(data);
+      });
+    }).catch(function (err) {
+      showStatus("Request failed: " + (err && err.message ? err.message : "network error") +
+        ". Is the backend reachable at this same address?", true);
+    }).finally(function () {
+      runButton.disabled = false;
+    });
+  });
+})();
+</script>
+</body>
+</html>
