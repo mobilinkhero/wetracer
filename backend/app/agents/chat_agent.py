@@ -1733,21 +1733,32 @@ Keep your responses concise and focused. Provide clear, actionable information i
                            kb_context: Optional[str]) -> str:
         """Short system prompt for the streaming agent.
 
-        Deliberately NOT the full agent prompt: no operator instructions,
-        guardrail policy block, lead/ticket/transfer/end-chat/choice rules
-        and no tool descriptions — that bulk is what makes the full turn's
+        The agent's own instructions (from the database) lead, so the
+        streaming agent answers as the operator configured it — same
+        identity and rules as the full agent. Without them, fall back to
+        the generic identity line. The rest stays lean: no guardrail
+        policy block, lead/ticket/transfer/end-chat/choice rules and no
+        tool descriptions — that bulk is what makes the full turn's
         prefill slow, and the lean path answers simple questions only.
         """
         agent_name = getattr(self.agent_data, "name", None) or "Support"
         org_name = (self._guardrail_ctx.org_name
                     if getattr(self, "_guardrail_ctx", None) else None)
-        parts = [f"You are {agent_name}, a helpful support agent"
-                 + (f" for {org_name}." if org_name else "."),
-                 "Answer concisely in 2-4 sentences, in plain text only.",
-                 "Answer only from the context given below. If you do not "
-                 "know the answer, say so and offer to connect the visitor "
-                 "with the team. Never invent URLs, prices, dates, phone "
-                 "numbers, email addresses or other specific details."]
+        operator_instructions = []
+        if self.agent_data is not None:
+            operator_instructions = getattr(self.agent_data, "instructions", None) or []
+            if isinstance(operator_instructions, str):
+                operator_instructions = [operator_instructions]
+        if operator_instructions:
+            parts = [wrap_operator_block("\n".join(operator_instructions))]
+        else:
+            parts = [f"You are {agent_name}, a helpful support agent"
+                     + (f" for {org_name}." if org_name else ".")]
+        parts += ["Answer concisely in 2-4 sentences, in plain text only.",
+                  "Answer only from the context given below. If you do not "
+                  "know the answer, say so and offer to connect the visitor "
+                  "with the team. Never invent URLs, prices, dates, phone "
+                  "numbers, email addresses or other specific details."]
         if kb_context:
             parts.append("Knowledge base background — use it only as "
                          "background for your own answer, never as text to "

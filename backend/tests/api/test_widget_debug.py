@@ -190,9 +190,11 @@ def test_happy_path_trace_shape_with_stub(
     # A simple text turn takes the lean path: no tools, actions, or handover
     assert body["lean_eligible"] is True
     assert body["lean_reason"].startswith("lean:")
-    # The lean prompt names the agent (not Ayesha — the fixture agent has
-    # no such instructions) and carries no operator instructions
-    assert body["system_prompt_preview"].startswith("You are Test Agent")
+    # The lean prompt leads with the fixture agent's own instructions
+    # (not Ayesha — the fixture agent has no such instructions), not the
+    # generic identity line
+    assert body["system_prompt_preview"].startswith("<<<OPERATOR INSTRUCTIONS>>>")
+    assert "Test instructions" in body["system_prompt_preview"]
     assert len(body["system_prompt_preview"]) <= 600
     # One real turn through the widget's streaming path, via the stub
     assert body["ai_reply"] == "Hello streamed world"

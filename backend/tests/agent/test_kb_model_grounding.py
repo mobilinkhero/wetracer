@@ -282,3 +282,20 @@ def test_lean_instructions_with_context_forbid_replay():
     assert "Answer in your own words from the background above" in instructions
     assert "Never quote, copy or paste the background text" in instructions
     assert "never say you do not have the information when the background covers the question" in instructions
+
+
+def test_lean_instructions_use_operator_instructions_when_present():
+    """The lean prompt leads with the agent's own instructions from the
+    database, so simple turns answer as the operator configured them
+    instead of the generic identity line."""
+    agent = object.__new__(ChatAgent)
+    agent.agent_data = SimpleNamespace(
+        name="Wetracer",
+        instructions=["You are Ayesha, a helpful support agent.",
+                      "Answer in Roman Urdu."])
+    agent._guardrail_ctx = SimpleNamespace(org_name="Stub Org")
+    instructions = agent._lean_instructions(None, None)
+    assert "You are Ayesha" in instructions
+    assert "Answer in Roman Urdu." in instructions
+    assert "You are Wetracer" not in instructions
+    assert "If you do not know the answer, say so" in instructions
