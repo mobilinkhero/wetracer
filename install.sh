@@ -280,6 +280,12 @@ if ! id -u "$APP_USER" >/dev/null 2>&1; then
 fi
 
 # ------------------------------------------------------------ repo clone ---
+# The install hands the checkout to $APP_USER, so a later re-run's git
+# (as root) would refuse it as "dubious ownership". Register the install
+# dir as safe for all users up front, so re-runs and update.sh keep working.
+if ! git config --system --get-all safe.directory 2>/dev/null | grep -qxF "$INSTALL_DIR"; then
+    git config --system --add safe.directory "$INSTALL_DIR"
+fi
 say "Fetching the app code into $INSTALL_DIR"
 if [ -d "$INSTALL_DIR/.git" ]; then
     cd "$INSTALL_DIR"
@@ -428,7 +434,7 @@ ok "backend dependencies installed"
 # the env var is a Fernet key base64-encoded a second time.
 # Same as above: root's shell does the redirect.
 # shellcheck disable=SC2024
-if ! sudo -u "$APP_USER" env ENCRYPTION_KEY="$(grep -E '^ENCRYPTION_KEY=' "$ENV_FILE" | cut -d= -f2)" \
+if ! sudo -u "$APP_USER" env ENCRYPTION_KEY="$(grep -E '^ENCRYPTION_KEY=' "$ENV_FILE" | cut -d= -f2-)" \
         "$INSTALL_DIR/backend/venv/bin/python" -c \
         "import base64, os; from cryptography.fernet import Fernet; Fernet(base64.b64decode(os.environ['ENCRYPTION_KEY']))" \
         >> "$LOG_FILE" 2>&1; then
