@@ -456,7 +456,9 @@ export function useWidgetSocket({ panel = false }: { panel?: boolean } = {}) {
 
     const initializeSocket = (sessionId: string) => {
         socket = io(`${widgetEnv.WS_URL}/widget`, {
-            transports: ['websocket'],
+            // WebSocket first, HTTP polling as fallback: networks that block
+            // wss must still reach the widget instead of retrying forever.
+            transports: ['websocket', 'polling'],
             reconnection: true,
             // Keep trying. The old cap of 5 attempts was ~15s of backoff, so a
             // backend restart or a laptop waking from sleep left the widget dead

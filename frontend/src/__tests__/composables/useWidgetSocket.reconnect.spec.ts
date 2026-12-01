@@ -90,6 +90,13 @@ describe('widget socket reconnection', () => {
     expect(currentAuth().conversation_token).toBe('token-2')
   })
 
+  it('falls back to HTTP polling when the websocket upgrade is blocked', async () => {
+    await connectWidget()
+    // Networks that block wss must still reach the widget: websocket first,
+    // polling as the fallback, instead of retrying a dead transport forever.
+    expect(ioOptions.transports).toEqual(['websocket', 'polling'])
+  })
+
   /** A conversation token for `customerId` (only the claims matter here). */
   const tokenFor = (customerId: string, version = 1) =>
     `header.${btoa(JSON.stringify({ sub: customerId, v: version }))}.signature`
